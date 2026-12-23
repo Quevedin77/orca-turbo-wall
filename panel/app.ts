@@ -21,7 +21,7 @@ const REFRESH_MS = 5000
 /** How often to ask Orca which workspace is focused, in case `workspace.changed` did not arrive. */
 const FOCUS_POLL_MS = 1000
 const EVENT_DEBOUNCE_MS = 400
-const SEEN_KEY = 'seen'
+const SEEN_KEY = 'seen-v2' // Legacy unscoped keys are intentionally reset: host ownership is ambiguous.
 /** Longest animation period in index.html; every other period divides it. */
 const ANIM_MS = 3200
 type Tab = 'overview' | 'sessions' | 'worktrees' | 'prs'
@@ -97,24 +97,26 @@ async function saveSeen(next: Seen): Promise<void> {
   }
 }
 
-function openRow(row: AgentRow): void {
-  if (canBeSeen(row) && !seen[seenKey(row)]) {
-    void saveSeen({ ...seen, [seenKey(row)]: true }).then(render)
+async function openRow(row: AgentRow): Promise<void> {
+  if (row.host) return
+  if (await open(row.workspaceId, row.terminalId)) {
+    lastOpened = row.sessionId
+    if (canBeSeen(row)) await saveSeen({ ...seen, [seenKey(row)]: true })
+    render()
   }
-  // A paired server's session can't be shown in this window yet: it only counts as seen.
-  if (row.host) return render()
-  lastOpened = row.sessionId
-  open(row.workspaceId, row.terminalId)
-  render()
 }
 
-function open(workspaceId: string, terminalId?: string | null): void {
-  if (isRemoteWorkspace(workspaceId)) return
-  const input = terminalId ? { workspaceId, terminalId } : { workspaceId }
-  orca.plugin.request('open', input).catch((e: unknown) => {
+async function open(workspaceId: string, terminalId?: string | null): Promise<boolean> {
+  if (isRemoteWorkspace(workspaceId)) return false
+  try {
+    const result = await orca.plugin.request('open', { workspaceId, terminalId })
+    if (!result.ok) throw new Error('Orca did not open the session')
+    return true
+  } catch (e) {
     error = `Could not open: ${e instanceof Error ? e.message : String(e)}`
     render()
-  })
+    return false
+  }
 }
 
 function openBot(b: BotRow): void {
@@ -229,9 +231,9 @@ const PR_GLYPH =
 function prLine(a: AgentRow): string {
   const pr = prByWorkspace.get(a.workspaceId)
   if (!pr) return ''
-  const label = `${PR_GLYPH}<b>#${pr.number}</b>`
+  const label = `${PR_GLYPH}<b>#${esc(String(pr.number))}</b>`
   return pr.url
-    ? `<span class="pr-line" data-pr="${esc(pr.url)}" title="${esc(`Open #${pr.number} on GitHub · ${pr.title}`)}">${label}<span class="arrow">↗</span></span>`
+    ? `<button class="pr-line" type="button" data-pr="${esc(pr.url)}" title="${esc(`Open ${pr.url} · ${pr.title}`)}">${label}<span class="arrow">↗</span></button>`
     : `<span class="pr-line" title="${esc(pr.title)}">${label}</span>`
 }
 
@@ -248,9 +250,9 @@ function node(a: AgentRow, isSeen: boolean): string {
     ${icon(a.state)}
     <span class="body"><span class="title trunc">${esc(a.title)}</span>${
       a.workspace !== a.project ? `<span class="wt-name trunc">${esc(a.workspace)}</span>` : ''
-    }${prLine(a)}</span>
+    }</span>
     ${worker(a)}${isNew(a, isSeen) ? NEW : ''}<span class="ago">${ago(a.since)}</span>
-  </button>`
+  </button>${prLine(a)}`
 }
 
 function office(o: View['offices'][number]): string {
@@ -282,9 +284,8 @@ function item(a: AgentRow, isSeen = false): string {
   return `<button class="item${live(a.state, isSeen)}" style="--c:${s.color}" data-row="${rowId(a)}">
     <div class="top">${icon(a.state)}<span class="tag">${s.tag}</span><span class="title trunc">${esc(a.title)}</span>${worker(a)}<span class="ago">${ago(a.since)}</span></div>
     <div class="sub trunc">${esc(where(a))}</div>
-    ${prLine(a)}
     ${detail ? `<div class="msg trunc">${esc(detail)}</div>` : ''}
-  </button>`
+  </button>${prLine(a)}`
 }
 
 /** A bot that needs you or is busy: one row per bot, a click opens its chat. */
@@ -336,9 +337,9 @@ const CHECKS: Record<string, string> = {
 
 function prChips(pr: NonNullable<WorktreeRow['pr']>): string[] {
   const [text, color] = PR_STATE[pr.state.toLowerCase()] ?? [pr.state, 'var(--muted)']
-  const chips = [`<span class="chip c" style="--c:${color}">PR #${pr.number} ${esc(text)}</span>`]
+  const chips = [`<span class="chip c" style="--c:${color}">PR #${esc(String(pr.number))} ${esc(text)}</span>`]
   if (pr.checks && pr.total)
-    chips.push(`<span class="chip c" style="--c:${CHECKS[pr.checks]}">checks ${pr.passed}/${pr.total}</span>`)
+    chips.push(`<span class="chip c" style="--c:${CHECKS[pr.checks]}">checks ${esc(String(pr.passed))}/${esc(String(pr.total))}</span>`)
   return chips
 }
 
@@ -545,7 +546,10 @@ function draw(): void {
   const openDetails = !!app.querySelector('details[open]')
   // Every animation shares one clock, so a redraw continues them instead of restarting them.
   document.documentElement.style.setProperty('--phase', `-${Date.now() % ANIM_MS}ms`)
+  const active = document.activeElement as HTMLElement | null
+  const identity = active && ['data-row', 'data-bot', 'data-ws', 'data-tab', 'data-pr'].map(key => [key, active.getAttribute(key)]).find(([, value]) => value)
   app.innerHTML = header() + tabs(view) + alerts + body
+  if (identity) Array.from(app.querySelectorAll<HTMLElement>(`[${identity[0]}]`)).find(el => el.getAttribute(identity[0]!) === identity[1])?.focus({ preventScroll: true })
   if (openDetails) app.querySelector('details')?.setAttribute('open', '')
   window.scrollTo(0, y)
   layoutChart()
@@ -562,7 +566,7 @@ const OFFICE_GAP_PX = 12
 
 /** Each project box spans as many grid rows as it is tall, so short ones don't stretch to a tall neighbour. */
 function packOffices(): void {
-  for (const el of document.querySelectorAll<HTMLElement>('[data-office]')) {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-office]'))) {
     const rows = Math.ceil((el.getBoundingClientRect().height + OFFICE_GAP_PX) / OFFICE_ROW_PX)
     el.style.gridRowEnd = `span ${rows}`
   }

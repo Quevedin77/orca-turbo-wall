@@ -1,0 +1,1 @@
+PASS: escaped hostile fields, no nested controls, failed navigation retains unread, successful navigation stores seen, Enter activates independent PR button, refresh preserves keyboard focus; screenshots captured. Mock bridge, not Orca host integration.

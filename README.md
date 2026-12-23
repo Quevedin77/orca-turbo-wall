@@ -172,7 +172,7 @@ With *Reduce motion* turned on in macOS, nothing moves.
 | `workspace:write` | Only `terminal.focus` and `workspace.open` (and `orca bot chats open` for a bot), when you click |
 | `storage:own` | Only the list of sessions you already saw, in the plugin's own folder |
 
-Pit Wall changes nothing in Orca. Disable it with
+Pit Wall persists seen state and can focus terminals, open workspaces and bot chats, and open external URLs when clicked. The trusted worker has your account’s machine access; declared capabilities do not sandbox Node code. Disable it with
 `orca plugin disable juanpe.pit-wall`, or remove it with
 `orca plugin uninstall juanpe.pit-wall`, which also deletes its folder.
 
@@ -192,7 +192,7 @@ orca plugin dev watch . --check --shot .orca/shots   # load and reload on save
 orca plugin test . --json                             # src/*.test.ts
 orca plugin shot local.pit-wall --width 320 --json    # screenshot of the panel
 orca plugin dev request . snapshot --json             # what the worker sends the panel
-npx -p typescript tsc -p .                            # types (after `orca plugin types .`)
+npm ci --ignore-scripts && npm run typecheck                            # types (after `orca plugin types .`)
 ```
 
 | File | What it does |
@@ -213,3 +213,10 @@ Made by [Juanpe Catalán](https://github.com/Juanpe).
 ## 👮🏻 License
 
 Pit Wall is available under the [MIT license](LICENSE).
+
+### Execution and review boundaries
+The macOS packaged launcher is preferred over PATH. `PIT_WALL_ORCA_BIN` is a trusted operator/test override, never a setting to accept from a repository or remote server; it must point to a trusted executable. PATH fallback remains for non-macOS installations. `PIT_WALL_REMOTE_TIMEOUT_MS` accepts only 100–8000 ms, otherwise 3000 ms. CLI responses are limited to 2 MiB and CLI fan-out to four total calls across sources and navigation. Workspace write access remains necessary for navigation and is broader than the operations used here.
+
+Seen storage version 2 resets old ambiguous keys instead of assigning them to a potentially wrong host. Finished sessions will appear new once after upgrade. Source warnings indicate partial results; bot items follow up to ten cursor pages (1000 items per bot), with an explicit incomplete warning at the bound. Install development tools using `npm ci --ignore-scripts`; TypeScript is pinned in the lockfile.
+
+Validation: `npm run test:browser` uses an existing local Playwright Chromium installation and a synthetic Orca bridge; it never contacts the app. `npm run test:runtime` exercises the installed macOS Orca worker entry with synthetic parent IPC and fake CLI data, without starting a server. These are complementary checks, not a desktop-profile integration test. Source health includes last-success timestamps and stale indicators, and failed reads retain the last successful data.

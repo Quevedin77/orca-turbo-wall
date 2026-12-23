@@ -5,7 +5,7 @@ import type { AgentRow, BotRow, RowState, Snapshot, WorktreeRow } from './protoc
 export type Seen = Record<string, true>
 
 /** Changes when the agent changes state, so a seen session that moves again is new again. */
-export const seenKey = (a: AgentRow): string => `${a.sessionId}|${a.state}|${a.since}`
+export const seenKey = (a: AgentRow): string => JSON.stringify([a.workspaceId, a.sessionId, a.state, a.since])
 
 /** Only finished or idle sessions can be put aside; a question or a permission still waits. */
 export const canBeSeen = (a: AgentRow): boolean => a.state === 'done' || a.state === 'idle'

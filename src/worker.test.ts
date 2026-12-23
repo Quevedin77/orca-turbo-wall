@@ -86,31 +86,12 @@ test('snapshot keeps every agent when Orca cannot list the open terminals', asyn
   }
 })
 
-test('open focuses the terminal when there is one', async () => {
-  const host = mockHost({ results: { 'terminal.focus': { focused: true } } })
+test('open rejects identifiers absent from the current snapshot', async () => {
+  const host = mockHost({ results: { 'terminal.focus': { focused: true }, 'workspace.open': { opened: true } } })
   const worker = await mountWorker(main, { host })
-  await worker.request('open', { workspaceId: 'w1', terminalId: 'term_1' })
-  assert.equal(host.callsOf('terminal.focus').length, 1)
-  assert.equal(host.callsOf('workspace.open').length, 0)
-  await worker.deactivate()
-})
-
-test('open falls back to the workspace when the terminal is gone', async () => {
-  const host = mockHost({
-    results: { 'terminal.focus': hostError('action_failed'), 'workspace.open': { opened: true } }
-  })
-  const worker = await mountWorker(main, { host })
-  await worker.request('open', { workspaceId: 'w1', terminalId: 'term_x' })
-  assert.deepEqual(host.callsOf('workspace.open')[0], { workspaceId: 'w1' })
-  await worker.deactivate()
-})
-
-test('open shows the workspace of a headless worker, which has no terminal', async () => {
-  const host = mockHost({ results: { 'workspace.open': { opened: true } } })
-  const worker = await mountWorker(main, { host })
-  await worker.request('open', { workspaceId: 'w1' })
+  assert.deepEqual(await worker.request('open', { workspaceId: 'w1', terminalId: 'term_1' }), { ok: false })
   assert.equal(host.callsOf('terminal.focus').length, 0)
-  assert.deepEqual(host.callsOf('workspace.open')[0], { workspaceId: 'w1' })
+  assert.equal(host.callsOf('workspace.open').length, 0)
   await worker.deactivate()
 })
 
@@ -137,7 +118,7 @@ test('snapshot adds the paired servers that answer and skips the ones that fail 
     assert.equal(snap.worktrees.length, 2)
     assert.equal(snap.enrichmentError, null)
     // The servers left out say why, so the panel can show it instead of skipping them silently.
-    assert.deepEqual(snap.remoteErrors, ['broken: unreachable: worktree ps --environment env-down --json', 'slow: no answer in 1 s'])
+    assert.deepEqual(snap.remoteErrors, ['remote:env-down: unreachable: worktree ps --environment env-down --json; last success never', 'remote:env-slow: no answer in 1 s; last success never'])
     // Orca can't show a paired server's workspace here yet: open does nothing.
     const answer = await worker.request('open', { workspaceId: snap.working[0].workspaceId })
     assert.deepEqual(answer, { ok: false })
@@ -162,8 +143,8 @@ test('snapshot lists the bots that need you, and openBot opens the bot\'s chat',
       snap.bots.map((b) => [b.name, b.state, b.title, b.detail, b.chatId]),
       [['Otto', 'waiting', '#33 Fix the button', 'Open a PR?', 'chat-33']]
     )
-    assert.deepEqual(await worker.request('openBot', { bot: 'Otto', chatId: 'chat-33', workspaceId: 'folder:otto' }), { ok: true })
-    assert.deepEqual(host.callsOf('workspace.open')[0], { workspaceId: 'folder:otto' })
+    assert.deepEqual(await worker.request('openBot', { bot: 'Otto', chatId: 'chat-33', workspaceId: null }), { ok: true })
+    assert.equal(host.callsOf('workspace.open').length, 0)
     // A chat Orca can't open, with no home to fall back on, says so.
     assert.deepEqual(await worker.request('openBot', { bot: 'Otto', chatId: 'gone' }), { ok: false })
     await worker.deactivate()
@@ -178,4 +159,20 @@ test('snapshot still answers when bots can\'t be read', async () => {
   const snap = await worker.request('snapshot')
   assert.deepEqual(snap.bots, [])
   await worker.deactivate()
+})
+
+test('current snapshot authorizes terminal focus and validates workspace membership', async () => {
+  const id = workspaces.workspaces[0].id
+  for (const focused of [true, false]) {
+    const host = mockHost({results:{'workspace.list':workspaces,'agents.list':agents,'terminal.list':{terminals:[{id:'term_1'}],truncated:false},'terminal.focus':{focused},'workspace.open':hostError('action_failed')}})
+    const worker = await mountWorker(main,{host})
+    await worker.request('snapshot')
+    assert.deepEqual(await worker.request('open',{workspaceId:id,terminalId:'term_other'}),{ok:false})
+    assert.deepEqual(await worker.request('open',{workspaceId:'unknown',terminalId:'term_1'}),{ok:false})
+    assert.equal(host.callsOf('terminal.focus').length,0)
+    assert.deepEqual(await worker.request('open',{workspaceId:id,terminalId:'term_1'}),{ok:focused})
+    assert.equal(host.callsOf('workspace.open').length,focused ? 0 : 1)
+    assert.deepEqual(await worker.request('openBot',{bot:'invented',chatId:'other'}),{ok:false})
+    await worker.deactivate()
+  }
 })

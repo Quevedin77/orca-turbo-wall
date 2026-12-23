@@ -89,6 +89,7 @@ export type BotRow = {
 }
 
 export type Snapshot = {
+  sourceHealth?: import('./io').Health[]
   generatedAt: number
   waiting: AgentRow[]
   working: AgentRow[]

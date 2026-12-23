@@ -140,21 +140,31 @@ function workingSubagent(cli: CliAgent | undefined) {
   return cli?.subagents?.find((s) => s.state === 'working')
 }
 
+export const safeCount = (value: unknown): number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0
+
+export function safeUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  try {
+    const url = new URL(value)
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null
+  } catch { return null }
+}
+
 function prInfo(pr: CliWorktree['linkedPR']): PrInfo | null {
   if (!pr) return null
   const checks = pr.checksStatus
   return {
-    number: pr.number,
+    number: safeCount(pr.number),
     // Every field must be JSON: an `undefined` title made the whole snapshot fail to reach the panel.
     state: pr.state ?? 'unknown',
     title: pr.title || `#${pr.number}`,
-    url: pr.url && /^https?:\/\//.test(pr.url) ? pr.url : null,
+    url: safeUrl(pr.url),
     checks:
       checks === 'success' || checks === 'failure' || checks === 'pending' || checks === 'neutral'
         ? checks
         : null,
-    passed: pr.checksSummary?.passed ?? 0,
-    total: pr.checksSummary?.total ?? 0
+    passed: safeCount(pr.checksSummary?.passed),
+    total: safeCount(pr.checksSummary?.total)
   }
 }
 

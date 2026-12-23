@@ -1,0 +1,256 @@
+TAP version 13
+# Subtest: a bot with an item in "Needs you" is one row that opens that item's chat
+ok 1 - a bot with an item in "Needs you" is one row that opens that item's chat
+  ---
+  duration_ms: 2.773654
+  type: 'test'
+  ...
+# Subtest: a chat asking for permission needs you before any item; headless workers are left to the sessions
+ok 2 - a chat asking for permission needs you before any item; headless workers are left to the sessions
+  ---
+  duration_ms: 0.558213
+  type: 'test'
+  ...
+# Subtest: a bot with a turn or a worker running is working; one with nothing going on is left out
+ok 3 - a bot with a turn or a worker running is working; one with nothing going on is left out
+  ---
+  duration_ms: 0.502362
+  type: 'test'
+  ...
+# Subtest: bots that need you come before busy ones, the longest waiting first
+ok 4 - bots that need you come before busy ones, the longest waiting first
+  ---
+  duration_ms: 0.541443
+  type: 'test'
+  ...
+# Subtest: sorts agents into waiting and working, enriched from the CLI
+ok 5 - sorts agents into waiting and working, enriched from the CLI
+  ---
+  duration_ms: 4.136919
+  type: 'test'
+  ...
+# Subtest: lists every worktree with branch, PR and counts, latest activity first
+ok 6 - lists every worktree with branch, PR and counts, latest activity first
+  ---
+  duration_ms: 0.579888
+  type: 'test'
+  ...
+# Subtest: keeps only http(s) PR links
+ok 7 - keeps only http(s) PR links
+  ---
+  duration_ms: 0.526272
+  type: 'test'
+  ...
+# Subtest: works without the CLI: API data only
+ok 8 - works without the CLI: API data only
+  ---
+  duration_ms: 0.261727
+  type: 'test'
+  ...
+# Subtest: flatten keeps one readable line and cuts it
+ok 9 - flatten keeps one readable line and cuts it
+  ---
+  duration_ms: 0.428873
+  type: 'test'
+  ...
+# Subtest: an agent the API still calls working, but the CLI does not, is idle and waits on you
+ok 10 - an agent the API still calls working, but the CLI does not, is idle and waits on you
+  ---
+  duration_ms: 0.334542
+  type: 'test'
+  ...
+# Subtest: an agent whose own turn is over shows that turn, though Orca still watches a background task
+ok 11 - an agent whose own turn is over shows that turn, though Orca still watches a background task
+  ---
+  duration_ms: 0.320482
+  type: 'test'
+  ...
+# Subtest: an agent waiting on a working subagent stays working, though its own turn is over
+ok 12 - an agent waiting on a working subagent stays working, though its own turn is over
+  ---
+  duration_ms: 0.39601
+  type: 'test'
+  ...
+# Subtest: a headless worker Orca still runs counts as a session, with no terminal to focus
+ok 13 - a headless worker Orca still runs counts as a session, with no terminal to focus
+  ---
+  duration_ms: 0.707275
+  type: 'test'
+  ...
+# Subtest: an agent whose terminal was closed is gone, though agents.list still has it
+ok 14 - an agent whose terminal was closed is gone, though agents.list still has it
+  ---
+  duration_ms: 0.82273
+  type: 'test'
+  ...
+# Subtest: cleanTitle drops Claude markup from session titles
+ok 15 - cleanTitle drops Claude markup from session titles
+  ---
+  duration_ms: 11.659919
+  type: 'test'
+  ...
+# Subtest: a PR linked by number alone still gives a JSON snapshot
+ok 16 - a PR linked by number alone still gives a JSON snapshot
+  ---
+  duration_ms: 0.396277
+  type: 'test'
+  ...
+# Subtest: a paired server's workspaces are built from its CLI rows
+ok 17 - a paired server's workspaces are built from its CLI rows
+  ---
+  duration_ms: 0.385043
+  type: 'test'
+  ...
+# Subtest: a paired server's sessions and worktrees show with its name and ids of their own
+ok 18 - a paired server's sessions and worktrees show with its name and ids of their own
+  ---
+  duration_ms: 1.023479
+  type: 'test'
+  ...
+# Subtest: a session Orca marks read carries it; unread or unknown stays unread
+ok 19 - a session Orca marks read carries it; unread or unknown stays unread
+  ---
+  duration_ms: 0.24522
+  type: 'test'
+  ...
+# Subtest: rejects malformed remote counts, strings, arrays and excessive nesting
+ok 20 - rejects malformed remote counts, strings, arrays and excessive nesting
+  ---
+  duration_ms: 1.829583
+  type: 'test'
+  ...
+# Subtest: seen identities are scoped to workspace and host
+ok 21 - seen identities are scoped to workspace and host
+  ---
+  duration_ms: 0.379718
+  type: 'test'
+  ...
+# Subtest: required schemas reject missing and malformed nested fields
+ok 22 - required schemas reject missing and malformed nested fields
+  ---
+  duration_ms: 0.974803
+  type: 'test'
+  ...
+# Subtest: pagination follows cursors, bounds pages and rejects loops
+ok 23 - pagination follows cursors, bounds pages and rejects loops
+  ---
+  duration_ms: 1.251348
+  type: 'test'
+  ...
+# Subtest: global gate bounds simultaneous callers and releases rejected jobs
+ok 24 - global gate bounds simultaneous callers and releases rejected jobs
+  ---
+  duration_ms: 18.636463
+  type: 'test'
+  ...
+# Subtest: source failures retain data and success time, then recover independently
+ok 25 - source failures retain data and success time, then recover independently
+  ---
+  duration_ms: 0.625423
+  type: 'test'
+  ...
+# Subtest: groups open sessions by project, the ones that need you first
+ok 26 - groups open sessions by project, the ones that need you first
+  ---
+  duration_ms: 17.896208
+  type: 'test'
+  ...
+# Subtest: a seen finished session leaves "waiting on you"; a permission prompt never does
+ok 27 - a seen finished session leaves "waiting on you"; a permission prompt never does
+  ---
+  duration_ms: 0.507011
+  type: 'test'
+  ...
+# Subtest: a seen session that changes state is new again
+ok 28 - a seen session that changes state is new again
+  ---
+  duration_ms: 0.388514
+  type: 'test'
+  ...
+# Subtest: pruneSeen forgets sessions that moved or closed
+ok 29 - pruneSeen forgets sessions that moved or closed
+  ---
+  duration_ms: 0.354041
+  type: 'test'
+  ...
+# Subtest: groups worktrees by project, the most recently active project first
+ok 30 - groups worktrees by project, the most recently active project first
+  ---
+  duration_ms: 0.412259
+  type: 'test'
+  ...
+# Subtest: sorts PRs by what they need: failing checks, running, ready, drafts; merged apart
+ok 31 - sorts PRs by what they need: failing checks, running, ready, drafts; merged apart
+  ---
+  duration_ms: 0.36684
+  type: 'test'
+  ...
+# Subtest: bots that need you count as things to do; busy ones do not
+ok 32 - bots that need you count as things to do; busy ones do not
+  ---
+  duration_ms: 0.585249
+  type: 'test'
+  ...
+# Subtest: a finished session Orca marks read counts as seen without opening it here
+ok 33 - a finished session Orca marks read counts as seen without opening it here
+  ---
+  duration_ms: 1.172144
+  type: 'test'
+  ...
+# Subtest: snapshot reads workspaces and their agents through the API
+ok 34 - snapshot reads workspaces and their agents through the API
+  ---
+  duration_ms: 40.619794
+  type: 'test'
+  ...
+# Subtest: snapshot leaves out agents whose terminal is no longer open
+ok 35 - snapshot leaves out agents whose terminal is no longer open
+  ---
+  duration_ms: 5.570728
+  type: 'test'
+  ...
+# Subtest: snapshot keeps every agent when Orca cannot list the open terminals
+ok 36 - snapshot keeps every agent when Orca cannot list the open terminals
+  ---
+  duration_ms: 10.106184
+  type: 'test'
+  ...
+# Subtest: open rejects identifiers absent from the current snapshot
+ok 37 - open rejects identifiers absent from the current snapshot
+  ---
+  duration_ms: 0.764944
+  type: 'test'
+  ...
+# Subtest: snapshot adds the paired servers that answer and skips the ones that fail or are slow
+ok 38 - snapshot adds the paired servers that answer and skips the ones that fail or are slow
+  ---
+  duration_ms: 1136.845234
+  type: 'test'
+  ...
+# Subtest: snapshot lists the bots that need you, and openBot opens the bot's chat
+ok 39 - snapshot lists the bots that need you, and openBot opens the bot's chat
+  ---
+  duration_ms: 3192.565881
+  type: 'test'
+  ...
+# Subtest: snapshot still answers when bots can't be read
+ok 40 - snapshot still answers when bots can't be read
+  ---
+  duration_ms: 4.07075
+  type: 'test'
+  ...
+# Subtest: current snapshot authorizes terminal focus and validates workspace membership
+ok 41 - current snapshot authorizes terminal focus and validates workspace membership
+  ---
+  duration_ms: 11.012405
+  type: 'test'
+  ...
+1..41
+# tests 41
+# suites 0
+# pass 41
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4886.065679

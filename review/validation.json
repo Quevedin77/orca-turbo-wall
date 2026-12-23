@@ -1,0 +1,44 @@
+{
+  "ok": true,
+  "result": {
+    "path": "/Users/adrianquevedo/orca/workspaces/orca-turbo-wall-review-20261223/security-design-review",
+    "file": "/Users/adrianquevedo/orca/workspaces/orca-turbo-wall-review-20261223/security-design-review/orca-plugin.json",
+    "kind": "plugin",
+    "valid": true,
+    "errors": [],
+    "plugin": {
+      "pluginKey": "local.pit-wall",
+      "name": "Pit Wall",
+      "version": "0.4.5",
+      "needsApproval": true,
+      "grants": {
+        "execution": "trusted-worker",
+        "executionDescription": "Runs its own code in a separate Node.js process on the Orca host, with your user account’s access to that machine.",
+        "capabilities": [
+          {
+            "kind": "workspace:read",
+            "description": "Read your projects and workspaces (names, branches, paths and agent status) and the terminals in them, and get notified when they change"
+          },
+          {
+            "kind": "agent:read",
+            "description": "Get notified when agent status changes"
+          },
+          {
+            "kind": "workspace:write",
+            "description": "Open and rename your workspaces, hide projects from the sidebar or show them again, focus their terminals, open their files in Orca, and run its built-in commands"
+          },
+          {
+            "kind": "storage:own",
+            "description": "Store data in the plugin's own storage folder"
+          }
+        ],
+        "contributions": [
+          {
+            "kind": "panels",
+            "name": "Pit Wall"
+          }
+        ]
+      }
+    }
+  }
+}
