@@ -1,0 +1,17 @@
+
+> test:browser
+> node scripts/browser-check.mjs --out review/browser
+
+PASS (11 checks, stand-in bridge, not Orca itself):
+  - hostile text and numbers are drawn as text
+  - a PR state Orca never sends does not break a tab
+  - a session is marked seen only when Orca opened it
+  - worktree and PR rows open their worktree
+  - a session's PR link is its own button, drawn inside the session's row
+  - a refresh keeps keyboard focus on the same row, in the same place
+  - seen marks survive a round where a source was down, and are tidied on a full one
+  - a paired server's finished session remains unread when navigation is unavailable
+  - many warnings take four lines, not the whole panel
+  - a change that arrives during a refresh is followed by another refresh
+  - screenshots
+Screenshots in review/browser

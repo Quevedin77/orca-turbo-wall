@@ -5,7 +5,7 @@ import type { AgentRow, BotRow, RowState, Snapshot, WorktreeRow } from './protoc
 export type Seen = Record<string, true>
 
 /** Changes when the agent changes state, so a seen session that moves again is new again. */
-export const seenKey = (a: AgentRow): string => `${a.sessionId}|${a.state}|${a.since}`
+export const seenKey = (a: AgentRow): string => JSON.stringify([a.workspaceId, a.sessionId, a.state, a.since])
 
 /** Only finished or idle sessions can be put aside; a question or a permission still waits. */
 export const canBeSeen = (a: AgentRow): boolean => a.state === 'done' || a.state === 'idle'
@@ -149,14 +149,15 @@ export type PrSections = {
 
 /**
  * The worktrees that have a PR, sorted by what they need from you. A PR linked from several
- * worktrees of one project shows once, on the most recently active (the snapshot's order).
+ * worktrees shows once, on the most recently active (the snapshot's order). Its URL says which PR
+ * it is; two projects can share a name and a PR number.
  */
 export function groupPrs(worktrees: WorktreeRow[]): PrSections {
   const out: PrSections = { failing: [], pending: [], ready: [], drafts: [], finished: [], active: 0 }
   const shown = new Set<string>()
   for (const w of worktrees) {
     if (!w.pr) continue
-    const id = `${w.project}#${w.pr.number}`
+    const id = w.pr.url ?? `${w.host ?? ''}|${w.project}#${w.pr.number}`
     if (shown.has(id)) continue
     shown.add(id)
     const row = w as PrRow

@@ -1,0 +1,6 @@
+
+> test:runtime
+> node scripts/worker-runtime-check.cjs
+
+snapshot: 2 worktrees, 2 sessions, 1 bot, 2 servers left out
+PASS: worker ran in /Applications/Orca.app/Contents/Resources/app.asar.unpacked/out/main/plugin-host-entry.js (exit 0)

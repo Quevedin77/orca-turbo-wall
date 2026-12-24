@@ -21,7 +21,12 @@ const REFRESH_MS = 5000
 /** How often to ask Orca which workspace is focused, in case `workspace.changed` did not arrive. */
 const FOCUS_POLL_MS = 1000
 const EVENT_DEBOUNCE_MS = 400
-const SEEN_KEY = 'seen'
+/** Version 2 keys carry the workspace (and so the server): the old ones could not tell two servers apart. */
+const SEEN_KEY = 'seen-v2'
+/** Seen marks are forgotten when their session closes; past this many they are tidied even on a partial read. */
+const SEEN_MAX = 2000
+/** Warnings drawn one by one; the rest are counted. */
+const MAX_NOTES = 3
 /** Longest animation period in index.html; every other period divides it. */
 const ANIM_MS = 3200
 type Tab = 'overview' | 'sessions' | 'worktrees' | 'prs'
@@ -62,20 +67,30 @@ let prByWorkspace = new Map<string, PrInfo>()
 // ---------- data ----------
 
 let inFlight = false
+/** Asked for while one was on its way: that answer may predate what changed, so another follows it. */
+let again = false
 async function refresh(): Promise<void> {
-  if (inFlight) return
+  if (inFlight) {
+    again = true
+    return
+  }
   inFlight = true
   try {
     snap = await orca.plugin.request('snapshot', undefined, { timeoutMs: 20000 })
     lastOk = Date.now()
     error = null
-    const pruned = pruneSeen(snap, seen)
+    // With a source down a session can be missing without having closed: forget nothing then.
+    const pruned = snap.incomplete && Object.keys(seen).length < SEEN_MAX ? null : pruneSeen(snap, seen)
     if (pruned) await saveSeen(pruned)
   } catch (e) {
     error = e instanceof Error ? e.message : String(e)
   } finally {
     inFlight = false
     render()
+    if (again) {
+      again = false
+      void refresh()
+    }
   }
 }
 
@@ -97,24 +112,27 @@ async function saveSeen(next: Seen): Promise<void> {
   }
 }
 
-function openRow(row: AgentRow): void {
-  if (canBeSeen(row) && !seen[seenKey(row)]) {
-    void saveSeen({ ...seen, [seenKey(row)]: true }).then(render)
+async function openRow(row: AgentRow): Promise<void> {
+  if (row.host) return // No navigation occurred, so this session must remain unread.
+  if (await open(row.workspaceId, row.terminalId)) {
+    lastOpened = row.sessionId
+    if (canBeSeen(row)) await saveSeen({ ...seen, [seenKey(row)]: true })
+    render()
   }
-  // A paired server's session can't be shown in this window yet: it only counts as seen.
-  if (row.host) return render()
-  lastOpened = row.sessionId
-  open(row.workspaceId, row.terminalId)
-  render()
 }
 
-function open(workspaceId: string, terminalId?: string | null): void {
-  if (isRemoteWorkspace(workspaceId)) return
-  const input = terminalId ? { workspaceId, terminalId } : { workspaceId }
-  orca.plugin.request('open', input).catch((e: unknown) => {
+async function open(workspaceId: string, terminalId?: string | null): Promise<boolean> {
+  if (isRemoteWorkspace(workspaceId)) return false
+  try {
+    // Never `undefined`: Orca refuses a request that carries one.
+    const result = await orca.plugin.request('open', { workspaceId, terminalId: terminalId ?? null })
+    if (!result.ok) throw new Error('Orca did not open the session')
+    return true
+  } catch (e) {
     error = `Could not open: ${e instanceof Error ? e.message : String(e)}`
     render()
-  })
+    return false
+  }
 }
 
 function openBot(b: BotRow): void {
@@ -215,23 +233,27 @@ const isNew = (a: AgentRow, isSeen: boolean): boolean => a.state === 'done' && !
 const NEW = '<span class="new">NEW</span>'
 /** A headless session Orca runs as a worker: no terminal, a click opens its workspace. */
 const WORKER = '<span class="worker" title="Headless worker: no terminal, opens its workspace">WORKER</span>'
-/** A session or worktree on a paired Orca server: its name, and no click (Orca can't show it here yet). */
-const hostTag = (host: string | undefined): string =>
+/** A session or worktree on a paired Orca server: its name. Orca can't show it here yet, so a click opens nothing. */
+const hostTag = (host: string | undefined, dismissable = false): string =>
   host
     ? `<span class="worker" title="${esc(`On ${host}, a paired Orca server: open it from Orca's sidebar`)}">${esc(host.toUpperCase())}</span>`
     : ''
-const worker = (a: AgentRow): string => (a.headless ? WORKER : '') + hostTag(a.host)
+const worker = (a: AgentRow): string => (a.headless ? WORKER : '') + hostTag(a.host, canBeSeen(a))
 
 const PR_GLYPH =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v12"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/></svg>'
 
-/** The session's PR on its own line, a link to GitHub; nothing when its worktree has none. */
+/**
+ * The session's PR, a link to GitHub; nothing when its worktree has none. A button of its own
+ * right after the session's button (one button can't hold another); index.html draws it inside
+ * the session's row.
+ */
 function prLine(a: AgentRow): string {
   const pr = prByWorkspace.get(a.workspaceId)
   if (!pr) return ''
-  const label = `${PR_GLYPH}<b>#${pr.number}</b>`
+  const label = `${PR_GLYPH}<b>#${esc(String(pr.number))}</b>`
   return pr.url
-    ? `<span class="pr-line" data-pr="${esc(pr.url)}" title="${esc(`Open #${pr.number} on GitHub · ${pr.title}`)}">${label}<span class="arrow">↗</span></span>`
+    ? `<button class="pr-line" type="button" data-pr="${esc(pr.url)}" title="${esc(`Open ${pr.url} · ${pr.title}`)}">${label}<span class="arrow">↗</span></button>`
     : `<span class="pr-line" title="${esc(pr.title)}">${label}</span>`
 }
 
@@ -248,9 +270,9 @@ function node(a: AgentRow, isSeen: boolean): string {
     ${icon(a.state)}
     <span class="body"><span class="title trunc">${esc(a.title)}</span>${
       a.workspace !== a.project ? `<span class="wt-name trunc">${esc(a.workspace)}</span>` : ''
-    }${prLine(a)}</span>
+    }</span>
     ${worker(a)}${isNew(a, isSeen) ? NEW : ''}<span class="ago">${ago(a.since)}</span>
-  </button>`
+  </button>${prLine(a)}`
 }
 
 function office(o: View['offices'][number]): string {
@@ -282,9 +304,8 @@ function item(a: AgentRow, isSeen = false): string {
   return `<button class="item${live(a.state, isSeen)}" style="--c:${s.color}" data-row="${rowId(a)}">
     <div class="top">${icon(a.state)}<span class="tag">${s.tag}</span><span class="title trunc">${esc(a.title)}</span>${worker(a)}<span class="ago">${ago(a.since)}</span></div>
     <div class="sub trunc">${esc(where(a))}</div>
-    ${prLine(a)}
     ${detail ? `<div class="msg trunc">${esc(detail)}</div>` : ''}
-  </button>`
+  </button>${prLine(a)}`
 }
 
 /** A bot that needs you or is busy: one row per bot, a click opens its chat. */
@@ -321,12 +342,13 @@ function seenList(view: View): string {
     ${view.looked.map((a) => item(a, true)).join('')}</details>`
 }
 
-const PR_STATE: Record<string, [string, string]> = {
-  draft: ['draft', 'var(--muted)'],
-  open: ['open', 'var(--c-working)'],
-  merged: ['merged', 'var(--c-done)'],
-  closed: ['closed', 'var(--muted)']
-}
+/** A Map, not an object: the state comes from outside, and `constructor` is a key of every object. */
+const PR_STATE = new Map<string, [string, string]>([
+  ['draft', ['draft', 'var(--muted)']],
+  ['open', ['open', 'var(--c-working)']],
+  ['merged', ['merged', 'var(--c-done)']],
+  ['closed', ['closed', 'var(--muted)']]
+])
 const CHECKS: Record<string, string> = {
   success: 'var(--c-done)',
   failure: 'var(--c-blocked)',
@@ -335,10 +357,10 @@ const CHECKS: Record<string, string> = {
 }
 
 function prChips(pr: NonNullable<WorktreeRow['pr']>): string[] {
-  const [text, color] = PR_STATE[pr.state.toLowerCase()] ?? [pr.state, 'var(--muted)']
-  const chips = [`<span class="chip c" style="--c:${color}">PR #${pr.number} ${esc(text)}</span>`]
+  const [text, color] = PR_STATE.get(pr.state.toLowerCase()) ?? [pr.state, 'var(--muted)']
+  const chips = [`<span class="chip c" style="--c:${color}">PR #${esc(String(pr.number))} ${esc(text)}</span>`]
   if (pr.checks && pr.total)
-    chips.push(`<span class="chip c" style="--c:${CHECKS[pr.checks]}">checks ${pr.passed}/${pr.total}</span>`)
+    chips.push(`<span class="chip c" style="--c:${CHECKS[pr.checks]}">checks ${esc(String(pr.passed))}/${esc(String(pr.total))}</span>`)
   return chips
 }
 
@@ -396,8 +418,10 @@ function overview(view: View): string {
 }
 
 const TODO_ROWS = 6
+/** What tells one focusable element of the panel from another, across redraws. */
+const FOCUS_ATTRS = ['data-row', 'data-bot', 'data-ws', 'data-tab', 'data-pr'] as const
 
-/** Bots that need you, then the newest sessions, at most six rows; the Sessions tab has the rest. */
+/** Bots that need you, then the sessions that have waited longest, at most six rows; the Sessions tab has the rest. */
 function todo(view: View): string {
   const sessionRows = view.fresh.slice(0, Math.max(0, TODO_ROWS - view.botsNeedYou.length))
   const botRows = view.botsNeedYou.slice(0, TODO_ROWS)
@@ -523,14 +547,13 @@ function draw(): void {
   const view = buildView(snap, seen)
   here = focusedWorkspace(snap, focus)
   hereSessions = [...snap.waiting, ...snap.working].filter((a) => a.workspaceId === here).length
+  const notes = [...(snap.remoteErrors ?? []).map((e) => `Paired server ${e}`), ...(snap.warnings ?? [])]
+  const note = (text: string): string => `<div class="alert" style="--c:var(--c-waiting)">${esc(text)}</div>`
   const alerts = [
     error ? `<div class="alert" style="--c:var(--c-blocked)">${esc(error)}</div>` : '',
-    snap.enrichmentError
-      ? `<div class="alert" style="--c:var(--c-waiting)">No PRs or last messages: “orca worktree ps” failed.</div>`
-      : '',
-    ...(snap.remoteErrors ?? []).map(
-      (e) => `<div class="alert" style="--c:var(--c-waiting)">Paired server not shown: ${esc(e)}</div>`
-    )
+    snap.enrichmentError ? note(`No PRs or last messages: “orca worktree ps” failed (${snap.enrichmentError}).`) : '',
+    ...notes.slice(0, MAX_NOTES).map(note),
+    notes.length > MAX_NOTES ? note(`…and ${notes.length - MAX_NOTES} more warning${notes.length - MAX_NOTES === 1 ? '' : 's'}.`) : ''
   ].join('')
   const body =
     tab === 'overview'
@@ -545,7 +568,19 @@ function draw(): void {
   const openDetails = !!app.querySelector('details[open]')
   // Every animation shares one clock, so a redraw continues them instead of restarting them.
   document.documentElement.style.setProperty('--phase', `-${Date.now() % ANIM_MS}ms`)
+  // The redraw replaces every element: keyboard focus goes back to the one that stands for the same thing.
+  // A session is drawn in the org chart and again in the list, so which of its copies had it counts too.
+  const active = document.activeElement as HTMLElement | null
+  const attr = active ? FOCUS_ATTRS.find((key) => active.hasAttribute(key)) : undefined
+  const value = attr && active ? active.getAttribute(attr) : null
+  const copies = (): HTMLElement[] =>
+    attr ? Array.from(app.querySelectorAll<HTMLElement>(`[${attr}]`)).filter((el) => el.getAttribute(attr) === value) : []
+  const nth = active ? copies().indexOf(active) : -1
   app.innerHTML = header() + tabs(view) + alerts + body
+  if (nth >= 0) {
+    const now = copies()
+    ;(now[nth] ?? now[0])?.focus({ preventScroll: true })
+  }
   if (openDetails) app.querySelector('details')?.setAttribute('open', '')
   window.scrollTo(0, y)
   layoutChart()
@@ -562,7 +597,7 @@ const OFFICE_GAP_PX = 12
 
 /** Each project box spans as many grid rows as it is tall, so short ones don't stretch to a tall neighbour. */
 function packOffices(): void {
-  for (const el of document.querySelectorAll<HTMLElement>('[data-office]')) {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-office]'))) {
     const rows = Math.ceil((el.getBoundingClientRect().height + OFFICE_GAP_PX) / OFFICE_ROW_PX)
     el.style.gridRowEnd = `span ${rows}`
   }
@@ -592,7 +627,7 @@ function drawWires(): void {
 // ---------- events ----------
 
 app.addEventListener('click', (event) => {
-  // The PR link sits inside the session's button: it opens the PR, not the terminal.
+  // A session's PR link is a button of its own: it opens the PR, not the terminal.
   const pr = (event.target as HTMLElement).closest<HTMLElement>('[data-pr]')
   if (pr?.dataset.pr) {
     openPr(pr.dataset.pr)

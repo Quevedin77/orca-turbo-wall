@@ -4,8 +4,37 @@
 const args = process.argv.slice(2).join(' ')
 const ok = (result) => console.log(JSON.stringify({ ok: true, result }))
 
+// Real rows carry far more than the panel reads. These keep the fields that are easy to get
+// wrong: `address` is an object on a worktree (and on its `parent`) but text on an agent, an agent
+// with no handle yet has none, and every worktree a bot works in carries the bot's name.
+const address = (worktree) => ({ environment: 'local', worktree, line: `local › ${worktree}` })
+
 if (args === 'worktree ps --json') {
-  ok({ worktrees: [] })
+  ok({
+    worktrees: [
+      {
+        worktreeId: 'repo1::/w/menu-top',
+        workspaceKind: 'git',
+        identity: { key: 'wt2:local:aaa', executionHostId: 'local' },
+        repo: 'storefront',
+        displayName: 'menu-top',
+        branch: 'feature/menu-top',
+        lastActivityAt: 5,
+        address: address('storefront/menu-top'),
+        parent: null,
+        linkedPR: { number: 143, state: 'open', title: 'feat: top category', url: 'https://github.com/acme/storefront/pull/143', checksStatus: 'success', checksSummary: { state: 'success', passed: 6, total: 6, failed: 0 } },
+        agents: [
+          { address: 'term_1', state: 'blocked', stateStartedAt: 1, agentType: 'claude', conversationName: 'Top category', lastAssistantMessage: 'May I run the migrations?', activity: { listed: true, unread: true } },
+          { paneKey: 'p9', state: 'working', stateStartedAt: 2, agentType: 'claude', activity: { listed: true } }
+        ]
+      },
+      // Otto works here, so the row has its name; its home is the next one.
+      { worktreeId: 'repo2::/w/otto-task', workspaceKind: 'git', identity: { key: 'wt2:local:bbb' }, repo: 'api', displayName: 'otto-task', bot: 'Otto', address: address('api/otto-task'), parent: { state: 'present', address: address('Bots/Otto') }, agents: [] },
+      { worktreeId: 'folder:otto', workspaceKind: 'folder-workspace', identity: {}, repo: 'Bots', displayName: 'Otto', bot: 'Otto', botHome: true, address: address('Bots/Otto'), parent: null, agents: [] }
+    ],
+    totalCount: 3,
+    truncated: false
+  })
 } else if (args === 'environment list --json') {
   ok({
     environments: [
@@ -44,5 +73,7 @@ if (args === 'worktree ps --json') {
 } else if (args === 'worktree ps --environment env-slow --json') {
   setTimeout(() => ok({ worktrees: [] }), 5000)
 } else {
-  console.log(JSON.stringify({ ok: false, error: { message: `unreachable: ${args}` } }))
+  // As the real CLI: the reason in its JSON, and an exit code that says it failed.
+  console.log(JSON.stringify({ ok: false, error: { code: 'unreachable', message: `unreachable: ${args}` } }))
+  process.exitCode = 1
 }

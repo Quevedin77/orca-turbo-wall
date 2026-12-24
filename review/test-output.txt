@@ -1,0 +1,340 @@
+TAP version 13
+# Subtest: a bot with an item in "Needs you" is one row that opens that item's chat
+ok 1 - a bot with an item in "Needs you" is one row that opens that item's chat
+  ---
+  duration_ms: 2.708922
+  type: 'test'
+  ...
+# Subtest: a chat asking for permission needs you before any item; headless workers are left to the sessions
+ok 2 - a chat asking for permission needs you before any item; headless workers are left to the sessions
+  ---
+  duration_ms: 1.184123
+  type: 'test'
+  ...
+# Subtest: a bot with a turn or a worker running is working; one with nothing going on is left out
+ok 3 - a bot with a turn or a worker running is working; one with nothing going on is left out
+  ---
+  duration_ms: 0.518767
+  type: 'test'
+  ...
+# Subtest: bots that need you come before busy ones, the longest waiting first
+ok 4 - bots that need you come before busy ones, the longest waiting first
+  ---
+  duration_ms: 0.560057
+  type: 'test'
+  ...
+# Subtest: sorts agents into waiting and working, enriched from the CLI
+ok 5 - sorts agents into waiting and working, enriched from the CLI
+  ---
+  duration_ms: 4.438682
+  type: 'test'
+  ...
+# Subtest: lists every worktree with branch, PR and counts, latest activity first
+ok 6 - lists every worktree with branch, PR and counts, latest activity first
+  ---
+  duration_ms: 0.643383
+  type: 'test'
+  ...
+# Subtest: keeps only http(s) PR links
+ok 7 - keeps only http(s) PR links
+  ---
+  duration_ms: 0.503361
+  type: 'test'
+  ...
+# Subtest: works without the CLI: API data only
+ok 8 - works without the CLI: API data only
+  ---
+  duration_ms: 0.290675
+  type: 'test'
+  ...
+# Subtest: flatten keeps one readable line and cuts it
+ok 9 - flatten keeps one readable line and cuts it
+  ---
+  duration_ms: 0.320025
+  type: 'test'
+  ...
+# Subtest: an agent the API still calls working, but the CLI does not, is idle and waits on you
+ok 10 - an agent the API still calls working, but the CLI does not, is idle and waits on you
+  ---
+  duration_ms: 0.275633
+  type: 'test'
+  ...
+# Subtest: an agent whose own turn is over shows that turn, though Orca still watches a background task
+ok 11 - an agent whose own turn is over shows that turn, though Orca still watches a background task
+  ---
+  duration_ms: 0.347657
+  type: 'test'
+  ...
+# Subtest: an agent waiting on a working subagent stays working, though its own turn is over
+ok 12 - an agent waiting on a working subagent stays working, though its own turn is over
+  ---
+  duration_ms: 0.357875
+  type: 'test'
+  ...
+# Subtest: a headless worker Orca still runs counts as a session, with no terminal to focus
+ok 13 - a headless worker Orca still runs counts as a session, with no terminal to focus
+  ---
+  duration_ms: 0.718117
+  type: 'test'
+  ...
+# Subtest: an agent whose terminal was closed is gone, though agents.list still has it
+ok 14 - an agent whose terminal was closed is gone, though agents.list still has it
+  ---
+  duration_ms: 0.694069
+  type: 'test'
+  ...
+# Subtest: cleanTitle drops Claude markup from session titles
+ok 15 - cleanTitle drops Claude markup from session titles
+  ---
+  duration_ms: 11.819986
+  type: 'test'
+  ...
+# Subtest: a PR linked by number alone still gives a JSON snapshot
+ok 16 - a PR linked by number alone still gives a JSON snapshot
+  ---
+  duration_ms: 0.382412
+  type: 'test'
+  ...
+# Subtest: a paired server's workspaces are built from its CLI rows
+ok 17 - a paired server's workspaces are built from its CLI rows
+  ---
+  duration_ms: 0.544073
+  type: 'test'
+  ...
+# Subtest: a paired server's sessions and worktrees show with its name and ids of their own
+ok 18 - a paired server's sessions and worktrees show with its name and ids of their own
+  ---
+  duration_ms: 0.915446
+  type: 'test'
+  ...
+# Subtest: a session Orca marks read carries it; unread or unknown stays unread
+ok 19 - a session Orca marks read carries it; unread or unknown stays unread
+  ---
+  duration_ms: 2.369712
+  type: 'test'
+  ...
+# Subtest: a CLI answer older than a session's "working" does not overrule it
+ok 20 - a CLI answer older than a session's "working" does not overrule it
+  ---
+  duration_ms: 0.4868
+  type: 'test'
+  ...
+# Subtest: an agent is matched by its own id before any other is guessed by time
+ok 21 - an agent is matched by its own id before any other is guessed by time
+  ---
+  duration_ms: 0.864059
+  type: 'test'
+  ...
+# Subtest: a real `orca worktree ps` answer passes, and the panel gets its PR, sessions and bot home
+ok 22 - a real `orca worktree ps` answer passes, and the panel gets its PR, sessions and bot home
+  ---
+  duration_ms: 5.61892
+  type: 'test'
+  ...
+# Subtest: fields the panel reads must have the type it expects; the rest is left alone
+ok 23 - fields the panel reads must have the type it expects; the rest is left alone
+  ---
+  duration_ms: 1.693086
+  type: 'test'
+  ...
+# Subtest: every answer has size limits; other commands have their own shape
+ok 24 - every answer has size limits; other commands have their own shape
+  ---
+  duration_ms: 1.29868
+  type: 'test'
+  ...
+# Subtest: seen identities are scoped to workspace and host
+ok 25 - seen identities are scoped to workspace and host
+  ---
+  duration_ms: 0.423429
+  type: 'test'
+  ...
+# Subtest: pagination follows cursors, bounds pages and rejects loops
+ok 26 - pagination follows cursors, bounds pages and rejects loops
+  ---
+  duration_ms: 0.630912
+  type: 'test'
+  ...
+# Subtest: the gate bounds simultaneous callers and releases rejected jobs
+ok 27 - the gate bounds simultaneous callers and releases rejected jobs
+  ---
+  duration_ms: 19.077651
+  type: 'test'
+  ...
+# Subtest: a source that fails keeps its last answer and says since when, then recovers
+ok 28 - a source that fails keeps its last answer and says since when, then recovers
+  ---
+  duration_ms: 0.88351
+  type: 'test'
+  ...
+# Subtest: a source that never answered falls back, or fails when nothing can stand in for it
+ok 29 - a source that never answered falls back, or fails when nothing can stand in for it
+  ---
+  duration_ms: 0.357839
+  type: 'test'
+  ...
+# Subtest: an answer too old to show is dropped, and sources that are gone are forgotten
+ok 30 - an answer too old to show is dropped, and sources that are gone are forgotten
+  ---
+  duration_ms: 0.937583
+  type: 'test'
+  ...
+# Subtest: the report names what failed, says how old kept data is, and tells when sessions may be missing
+ok 31 - the report names what failed, says how old kept data is, and tells when sessions may be missing
+  ---
+  duration_ms: 1.194261
+  type: 'test'
+  ...
+# Subtest: groups open sessions by project, the ones that need you first
+ok 32 - groups open sessions by project, the ones that need you first
+  ---
+  duration_ms: 21.654602
+  type: 'test'
+  ...
+# Subtest: a seen finished session leaves "waiting on you"; a permission prompt never does
+ok 33 - a seen finished session leaves "waiting on you"; a permission prompt never does
+  ---
+  duration_ms: 0.78646
+  type: 'test'
+  ...
+# Subtest: a seen session that changes state is new again
+ok 34 - a seen session that changes state is new again
+  ---
+  duration_ms: 0.395375
+  type: 'test'
+  ...
+# Subtest: pruneSeen forgets sessions that moved or closed
+ok 35 - pruneSeen forgets sessions that moved or closed
+  ---
+  duration_ms: 0.357123
+  type: 'test'
+  ...
+# Subtest: groups worktrees by project, the most recently active project first
+ok 36 - groups worktrees by project, the most recently active project first
+  ---
+  duration_ms: 0.609457
+  type: 'test'
+  ...
+# Subtest: sorts PRs by what they need: failing checks, running, ready, drafts; merged apart
+ok 37 - sorts PRs by what they need: failing checks, running, ready, drafts; merged apart
+  ---
+  duration_ms: 1.982761
+  type: 'test'
+  ...
+# Subtest: two repositories with the same name and PR number are two PRs; one PR in two worktrees is one
+ok 38 - two repositories with the same name and PR number are two PRs; one PR in two worktrees is one
+  ---
+  duration_ms: 1.271648
+  type: 'test'
+  ...
+# Subtest: bots that need you count as things to do; busy ones do not
+ok 39 - bots that need you count as things to do; busy ones do not
+  ---
+  duration_ms: 0.536619
+  type: 'test'
+  ...
+# Subtest: a finished session Orca marks read counts as seen without opening it here
+ok 40 - a finished session Orca marks read counts as seen without opening it here
+  ---
+  duration_ms: 0.934929
+  type: 'test'
+  ...
+# Subtest: snapshot reads workspaces and their agents through the API
+ok 41 - snapshot reads workspaces and their agents through the API
+  ---
+  duration_ms: 28.066927
+  type: 'test'
+  ...
+# Subtest: snapshot leaves out agents whose terminal is no longer open
+ok 42 - snapshot leaves out agents whose terminal is no longer open
+  ---
+  duration_ms: 6.081651
+  type: 'test'
+  ...
+# Subtest: snapshot keeps every agent when Orca cannot list the open terminals
+ok 43 - snapshot keeps every agent when Orca cannot list the open terminals
+  ---
+  duration_ms: 10.753696
+  type: 'test'
+  ...
+# Subtest: open focuses the terminal when there is one
+ok 44 - open focuses the terminal when there is one
+  ---
+  duration_ms: 5.02303
+  type: 'test'
+  ...
+# Subtest: open falls back to the workspace when the terminal is gone
+ok 45 - open falls back to the workspace when the terminal is gone
+  ---
+  duration_ms: 8.954643
+  type: 'test'
+  ...
+# Subtest: open shows the workspace when there is no terminal to focus
+ok 46 - open shows the workspace when there is no terminal to focus
+  ---
+  duration_ms: 4.468296
+  type: 'test'
+  ...
+# Subtest: open only opens what the panel shows, and says when Orca could not
+ok 47 - open only opens what the panel shows, and says when Orca could not
+  ---
+  duration_ms: 5.448258
+  type: 'test'
+  ...
+# Subtest: a worker that has just started answers a click: it reads what the panel shows first
+ok 48 - a worker that has just started answers a click: it reads what the panel shows first
+  ---
+  duration_ms: 8.867313
+  type: 'test'
+  ...
+# Subtest: snapshot fails when Orca cannot list the workspaces at all, and keeps the last list through a hiccup
+ok 49 - snapshot fails when Orca cannot list the workspaces at all, and keeps the last list through a hiccup
+  ---
+  duration_ms: 5.332264
+  type: 'test'
+  ...
+# Subtest: a workspace whose agents cannot be read keeps its sessions, and a deleted one leaves no warning behind
+ok 50 - a workspace whose agents cannot be read keeps its sessions, and a deleted one leaves no warning behind
+  ---
+  duration_ms: 4.832649
+  type: 'test'
+  ...
+# Subtest: a session in a terminal opened since the last answer still shows when terminal.list fails
+ok 51 - a session in a terminal opened since the last answer still shows when terminal.list fails
+  ---
+  duration_ms: 3.049588
+  type: 'test'
+  ...
+# Subtest: snapshot adds the paired servers that answer and skips the ones that fail or are slow
+ok 52 - snapshot adds the paired servers that answer and skips the ones that fail or are slow
+  ---
+  duration_ms: 1095.053693
+  type: 'test'
+  ...
+# Subtest: a real-shaped `orca worktree ps` answer enriches this machine: PR, checks, title and last message
+ok 53 - a real-shaped `orca worktree ps` answer enriches this machine: PR, checks, title and last message
+  ---
+  duration_ms: 1098.426996
+  type: 'test'
+  ...
+# Subtest: snapshot lists the bots that need you, and openBot opens the bot's home and its chat
+ok 54 - snapshot lists the bots that need you, and openBot opens the bot's home and its chat
+  ---
+  duration_ms: 1190.313668
+  type: 'test'
+  ...
+# Subtest: snapshot still answers when bots can't be read
+ok 55 - snapshot still answers when bots can't be read
+  ---
+  duration_ms: 2.796472
+  type: 'test'
+  ...
+1..55
+# tests 55
+# suites 0
+# pass 55
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3982.484979

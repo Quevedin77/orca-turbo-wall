@@ -6,6 +6,8 @@ export function sampleSnapshot(now: number): Snapshot {
     generatedAt: now,
     enrichmentError: null,
     remoteErrors: [],
+    warnings: [],
+    incomplete: false,
     bots: [],
     waiting: [
       {

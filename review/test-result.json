@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "result": {
+    "runner": "node",
+    "code": 0,
+    "node": "system",
+    "files": [
+      "src/bots.test.ts",
+      "src/model.test.ts",
+      "src/security.test.ts",
+      "src/view.test.ts",
+      "src/worker.test.ts"
+    ]
+  }
+}

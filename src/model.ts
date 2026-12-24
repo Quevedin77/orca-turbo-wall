@@ -112,11 +112,17 @@ function cliWorktreeFor(ws: ApiWorkspace, cli: CliWorktree[]): CliWorktree | und
   return sameId.find((c) => c.displayName === ws.name) ?? (sameId.length === 1 ? sameId[0] : undefined)
 }
 
-function matchAgent(agent: ApiAgent, pool: CliAgent[]): CliAgent | undefined {
+/** The CLI agent with this agent's own terminal or session id. */
+function exactMatch(agent: ApiAgent, pool: CliAgent[]): CliAgent | undefined {
   for (const id of [agent.terminalId, agent.sessionId]) {
     const exact = id ? pool.find((c) => c.address === id) : undefined
     if (exact) return exact
   }
+  return undefined
+}
+
+/** Without an id in common: the CLI agent in the same state since (almost) the same moment. */
+function nearMatch(agent: ApiAgent, pool: CliAgent[]): CliAgent | undefined {
   let best: CliAgent | undefined
   let bestDelta = SAME_STATE_MS
   for (const c of pool) {
@@ -130,6 +136,20 @@ function matchAgent(agent: ApiAgent, pool: CliAgent[]): CliAgent | undefined {
   return best
 }
 
+/**
+ * Each API agent's CLI agent. Ids are settled for every agent first, so a guess by time never
+ * takes the record that belongs to another agent by id.
+ */
+function matchAgents(agents: ApiAgent[], cli: CliAgent[]): (CliAgent | undefined)[] {
+  const pool = [...cli]
+  const take = (match: CliAgent | undefined): CliAgent | undefined => {
+    if (match) pool.splice(pool.indexOf(match), 1)
+    return match
+  }
+  const matches = agents.map((agent) => take(exactMatch(agent, pool)))
+  return agents.map((agent, i) => matches[i] ?? take(nearMatch(agent, pool)))
+}
+
 /** A main-agent state that means its turn is over: it finished, asks, or waits for a permission. */
 function isSettled(state: string | undefined): state is 'done' | 'waiting' | 'blocked' {
   return state === 'done' || state === 'waiting' || state === 'blocked'
@@ -140,21 +160,31 @@ function workingSubagent(cli: CliAgent | undefined) {
   return cli?.subagents?.find((s) => s.state === 'working')
 }
 
+export const safeCount = (value: unknown): number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0
+
+export function safeUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  try {
+    const url = new URL(value)
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null
+  } catch { return null }
+}
+
 function prInfo(pr: CliWorktree['linkedPR']): PrInfo | null {
   if (!pr) return null
   const checks = pr.checksStatus
   return {
-    number: pr.number,
+    number: safeCount(pr.number),
     // Every field must be JSON: an `undefined` title made the whole snapshot fail to reach the panel.
     state: pr.state ?? 'unknown',
     title: pr.title || `#${pr.number}`,
-    url: pr.url && /^https?:\/\//.test(pr.url) ? pr.url : null,
+    url: safeUrl(pr.url),
     checks:
       checks === 'success' || checks === 'failure' || checks === 'pending' || checks === 'neutral'
         ? checks
         : null,
-    passed: pr.checksSummary?.passed ?? 0,
-    total: pr.checksSummary?.total ?? 0
+    passed: safeCount(pr.checksSummary?.passed),
+    total: safeCount(pr.checksSummary?.total)
   }
 }
 
@@ -197,7 +227,12 @@ export function buildSnapshot(
   workspaces: ApiWorkspace[],
   cli: CliWorktree[] | null,
   now: number,
-  enrichmentError: string | null = null
+  enrichmentError: string | null = null,
+  /**
+   * When `cli` was read. A state that began after that (or just before) is news the CLI answer
+   * does not have yet, so the API's word stands. Unknown: the answer is taken as current.
+   */
+  cliReadAt = Infinity
 ): Snapshot {
   const waiting: AgentRow[] = []
   const working: AgentRow[] = []
@@ -205,14 +240,13 @@ export function buildSnapshot(
 
   for (const ws of workspaces) {
     const cw = cli ? cliWorktreeFor(ws, cli) : undefined
-    const pool = [...(cw?.agents ?? [])]
+    const matches = matchAgents(ws.agents, cw?.agents ?? [])
     const project = ws.project ?? cw?.displayName ?? ws.name
     let agentsWaiting = 0
     let agentsWorking = 0
 
     ws.agents.forEach((agent, index) => {
-      const match = matchAgent(agent, pool)
-      if (match) pool.splice(pool.indexOf(match), 1)
+      const match = matches[index]
       // The API sometimes loses the terminal of a pane that is still open; the CLI keeps it. It also
       // keeps agents of panes already closed: their terminal is no longer among the open ones.
       const terminalId = isOpenTerminal(ws, agent.terminalId)
@@ -232,14 +266,18 @@ export function buildSnapshot(
         (genericTitle ? null : agent.title) ??
         agent.title ??
         agent.agent ??
-        'Agente'
+        'Agent'
       // Orca keeps "working" while it watches a background task (`workingMode: "monitoring"`), even
       // one that never ends, such as an artifact watch. The agent's own turn says what it is doing:
       // done, asking, or waiting for a permission. A subagent still working keeps it working.
       const main = match?.mainAgent
+      // The CLI answer can be up to a few seconds old (or older, when the CLI stopped answering):
+      // it only overrules a "working" that it had the time to see.
+      const cliSawIt = agent.stateStartedAt + SAME_STATE_MS <= cliReadAt
       const settled =
         agent.state === 'working' &&
         !!cw &&
+        cliSawIt &&
         match?.state === 'working' &&
         isSettled(main?.state) &&
         !workingSubagent(match)
@@ -247,7 +285,7 @@ export function buildSnapshot(
           : null
       // The API can also keep "working" after a session is cut off (Esc, Ctrl-C, a crash). When the
       // CLI answered for this workspace and does not see it working, it is idle at its prompt.
-      const stale = agent.state === 'working' && !!cw && match?.state !== 'working'
+      const stale = agent.state === 'working' && !!cw && cliSawIt && match?.state !== 'working'
       const row: AgentRow = {
         key: `${ws.id}|${ws.name}|${sessionId}|${index}`,
         state: settled ? settled.state : stale ? 'idle' : agent.state,
@@ -293,7 +331,7 @@ export function buildSnapshot(
   working.sort((a, b) => b.since - a.since)
   worktrees.sort((a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0))
 
-  return { generatedAt: now, waiting, working, worktrees, bots: [], enrichmentError, remoteErrors: [] }
+  return { generatedAt: now, waiting, working, worktrees, bots: [], enrichmentError, remoteErrors: [], warnings: [], incomplete: false }
 }
 
 /** A paired Orca server, from `orca environment list --json`. */
