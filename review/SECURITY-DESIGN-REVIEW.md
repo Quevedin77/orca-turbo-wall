@@ -1,3 +1,13 @@
+# Current status — ready for review, merge blocked on desktop smoke test
+
+Application source commit: d969831c25ca8446996e05a29b1118a063899b55 on Quevedin77/security-design-review. Latest fetched origin/main is e61f31d. Owner-authorized follow-up changes were reviewed and reconciled; 55 tests, pinned typecheck, validate/check, 11 Chromium mocked-bridge checks and installed-loader synthetic IPC checks pass. No actual desktop integration pass is claimed. No merge or real-profile install has occurred.
+
+Remote clicks no longer mark sessions seen without navigation. First-read agent/environment/bot errors are visible and persistent failures remain incomplete; failure count cannot prove a source absent. Bot clicks again share the global four-process bound. Accepted tradeoffs: 8 MiB per child (up to 32 MiB concurrent buffered stdout), two-minute stale retention with age/error indicators, 10–30-second bot refresh, packaged launcher preference with trusted PATH fallback. The follow-up validator checks fields in their actual record locations, allowing real Orca metadata without weakening numeric HTML checks. Synthetic real-shaped fixtures cover this compatibility repair.
+
+Desktop isolation remains blocked: supported E2E startup requires the actual home to equal its disposable home; this session cannot repurpose HOME, and profile-only startup previously performed shared launcher setup. Coordinator directed no new desktop launch, no account/VM creation and no merge pending owner choice. See **DESKTOP-SMOKE-TEST.md** for the exact pinned source, temporary distinct plugin identity, access grants, expected clicks and unload procedure. The owner can authorize a temporary normal-profile test or supply an isolated machine. Historical notes below are retained for audit and superseded by this status.
+
+New evidence includes five browser screenshots and current check outputs; they use synthetic data. The nine older untracked test-host/launcher artifacts and remediation.patch remain local and are deliberately excluded from this update. The earlier real-host worker disconnect is still unexplained; the installed loader with mock parent IPC succeeds and is not equivalent to actual desktop integration.
+
 # Pit Wall repository review — item 179
 
 Reviewed 2026-12-23 in the requested security-design-review workspace. Requested “Turbo Wall” is actually **Pit Wall 0.4.5**, an existing manifest-v2 HTML-panel plugin with a TypeScript trusted worker. HEAD was and remains `e61f31dc4d30e731bbcde8c69d8e4e236233adc5`. No applicable AGENTS.md was found in the workspace or ancestor paths. No application source was changed; only this review directory was added. The extra clone was not touched.
@@ -81,3 +91,28 @@ Worker investigation: saved isolated-host log and main.trace.ndjson contained no
 Shared launcher inspection (read-only): `/usr/local/bin/orca` is a symlink to `/Applications/Orca.app/Contents/Resources/bin/orca`, with ls reporting Aug 23 14:52. Prior state before the earlier server startup was not recorded, so whether that startup changed it is unknown. It was not removed, restored or rewritten in this continuation.
 
 Remaining local installation: run `npm ci --ignore-scripts`, `orca plugin types . --json`, `npm run typecheck`, `orca plugin test . --json`, `orca plugin validate . --json`, `orca plugin check . --json`, and the two harness scripts on a compatible test machine. For real installation obtain explicit profile/access authorization, run `orca plugin install <absolute-folder> --json`, inspect the grants and rerun exactly its returned approval command, then `orca plugin open local.pit-wall --panel pit-wall --json` (use the actual returned key). Do not use the test-profile approval fingerprint. No real-profile installation, external publication, push or PR was performed. The fixes and tests reduce the identified risks; they do not establish that all host/runtime behavior is safe.
+
+## Follow-up — 2026-12-24 (full-repository review and fixes)
+
+This section supersedes the "Final remediation status" above where they differ. A review of the whole repository, run against a real Orca 1.4.320 install, found that the remediation passed its tests but not real data, because the fake CLI was much smaller than a real answer.
+
+Found in the remediation, and fixed:
+
+| Problem | Fix |
+| --- | --- |
+| The validator checked fields by name at any depth, so it refused every real `orca worktree ps` answer (`address` is an object on a worktree, text on an agent). PRs, last messages, headless sessions and bot homes all disappeared. | `validation.ts` checks each field where the panel reads it and says which one was wrong. `src/testdata/worktree-ps.ts` holds a full real-shaped answer, and the fake CLI now carries the same fields. |
+| A click on a worktree or PR row sent `terminalId: undefined`, which Orca refuses. | The panel sends `null`. The browser check's bridge now refuses `undefined` as Orca does. |
+| Old CLI data overruled the live state: a session sent back to work showed as idle. | The CLI answer only overrules a "working" it was read after (`cliReadAt` in `model.ts`). |
+| An old terminal list hid sessions in terminals opened since. | The terminal list is never reused: unknown means every session shows. |
+| A failed first `workspace.list` gave an empty dashboard and erased seen marks. | Without a list the snapshot fails and the panel keeps what it had. The snapshot says `incomplete` while a source of sessions is down, and the panel forgets nothing then. |
+| Warnings were all labelled "Paired server not shown", never went away, and came two per worktree on an Orca without `terminal.list`. | `report()` in `io.ts` names each source, says how old kept data is, and drops sources that are gone. The panel shows three and counts the rest. Kept data expires after two minutes. |
+| A click was refused after Orca restarted an idle worker. | The worker reads a snapshot first when it has none. A terminal that is not a known session falls back to the workspace, as the protocol says. |
+| Failures of paired servers and bots were no longer logged; errors showed the command line. | Each new error is logged once. Errors use the CLI's own message. |
+
+Found in the original code, and fixed: a bot's home was the first worktree carrying its name; a time-based guess could take another agent's CLI record; two repositories sharing a name and PR number showed one PR; a PR state such as `constructor` broke two tabs; a refresh asked for during another was dropped.
+
+Correction to finding 1 above: Orca does add a Content Security Policy to the panel, but it allows inline script, so the unescaped PR number on `main` was a script-injection path from a paired server. The escaping and numeric checks close it and are covered by tests.
+
+Checks (results in this folder, regenerated): 55/55 `orca plugin test`, pinned `tsc`, `orca plugin validate` and `check`, 11 browser checks against a stand-in bridge, and the worker run inside the installed plugin host. The same real CLI data gives the same PRs, sessions and bot homes as `main`.
+
+Still not done: the panel has not been run inside the Orca desktop app, and no live paired server or Windows machine was tested. The earlier "worker disconnected" result from the disposable host remains unexplained.
