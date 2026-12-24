@@ -1,4 +1,4 @@
-// The panel <-> worker contract, declared once: src/panel.tsx and src/worker.ts both read it.
+// The panel <-> worker contract, declared once: panel/app.ts and src/worker.ts both read it.
 
 export type AgentState = 'working' | 'blocked' | 'waiting' | 'done'
 /**
@@ -89,24 +89,33 @@ export type BotRow = {
 }
 
 export type Snapshot = {
-  sourceHealth?: import('./io').Health[]
   generatedAt: number
   waiting: AgentRow[]
   working: AgentRow[]
   worktrees: WorktreeRow[]
   /** Bots that need you first, then busy ones. Read with `orca bot list` and `orca bot item list`. */
   bots: BotRow[]
-  /** Set when `orca worktree ps` could not run: PRs and last messages are missing. */
+  /** Why `orca worktree ps` gave nothing to show: PRs and last messages are missing. */
   enrichmentError: string | null
-  /** One line per paired server that could not be read this round, e.g. "broken: timed out". */
+  /**
+   * One line per paired server that could not be read this round, e.g. "broken: no answer in 3 s".
+   * While its last answer is still shown the line ends in "; showing data from 2 min ago".
+   */
   remoteErrors: string[]
+  /** Anything else that is missing or old this round, one line each, ready to show. */
+  warnings: string[]
+  /**
+   * Some source of sessions could not be read in full, so a session can be missing without having
+   * closed. The panel then keeps what it remembers about sessions (the ones already seen).
+   */
+  incomplete: boolean
 }
 
 declare module 'orca' {
   interface PluginRequests {
     /** Everything the panel draws, read fresh from Orca. */
     snapshot: { output: Snapshot }
-    /** Shows a terminal (when given and still open) or else the workspace. */
+    /** Shows a session's terminal (when given and still open) or else the workspace. */
     open: {
       input: { workspaceId: string; terminalId?: string | null }
       output: { ok: boolean }

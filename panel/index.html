@@ -106,15 +106,23 @@
       .node.here::before { left: -6px; }
       .wt.here::before { left: 3px; }
       .node.here.seen { opacity: .8; }
-      /* The session's PR, a link on its own line. */
-      .pr-line { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; max-width: 100%;
-        font: 9px var(--mono); color: var(--muted); cursor: pointer; border-radius: 3px; }
+      /* The session's PR, a link on its own line. It is a button next to the session's button, not inside it
+         (a button can't hold another): the row leaves room at its bottom and the link is pulled up into it. */
+      .pr-line { position: relative; display: flex; align-items: center; gap: 4px; width: max-content; height: 12px;
+        font: 9px/12px var(--mono); color: var(--muted); border-radius: 3px; }
+      button.pr-line { cursor: pointer; }
       .pr-line svg { width: 10px; height: 10px; flex: none; }
       .pr-line b { font-weight: 600; color: var(--fg); }
       .pr-line[data-pr]:hover { color: var(--fg); }
       .pr-line[data-pr]:hover b { text-decoration: underline; text-underline-offset: 2px; }
-      .node .pr-line { margin-top: 1px; }
-      .item .pr-line { display: flex; width: max-content; font-size: 10.5px; margin-top: 3px; }
+      /* In the org chart: under the title, past the icon (1px border + 5px padding + 14px icon + 6px gap). */
+      .node:has(+ .pr-line) { padding-bottom: 17px; }
+      .node + .pr-line { margin: -17px 0 5px 26px; max-width: calc(100% - 32px); }
+      .node.seen + .pr-line { opacity: .55; }
+      /* In the lists: the card's last line (3px border + 9px padding to the left; 7px padding below). */
+      .item:has(+ .pr-line) { padding-bottom: 24px; margin-bottom: 0; }
+      .item + .pr-line { height: 14px; font-size: 10.5px; line-height: 14px; margin: -22px 0 14px 12px; max-width: calc(100% - 22px); }
+      .item.seen + .pr-line { opacity: .7; }
       .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 10px; font: 9.5px var(--mono); color: var(--muted); }
       .legend > span { display: inline-flex; align-items: center; gap: 4px; }
 
@@ -189,7 +197,7 @@
       }
 
       .alert { border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent);
-        border-radius: 6px; padding: 6px 8px; margin-top: 8px; font-size: 11px; }
+        border-radius: 6px; padding: 6px 8px; margin: 8px 0; font-size: 11px; }
       .hint { font-size: 10.5px; color: var(--muted); margin-top: 8px; }
     </style>
   </head>

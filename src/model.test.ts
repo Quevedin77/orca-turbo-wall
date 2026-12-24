@@ -406,3 +406,36 @@ test("a session Orca marks read carries it; unread or unknown stays unread", () 
     [['Read', true], ['Unread', false], ['No mark', false]]
   )
 })
+
+test('a CLI answer older than a session\'s "working" does not overrule it', () => {
+  const started = NOW - 3_000
+  const one = (state: 'working' | 'done'): ApiWorkspace[] => [
+    { ...api[0], agents: [{ terminalId: 'term_1', title: 'Refactor', agent: 'claude', state, stateStartedAt: started }] }
+  ]
+  const answer = (agent: NonNullable<CliWorktree['agents']>[number]): CliWorktree[] => [{ ...cli[0], agents: [agent] }]
+  // The CLI was read while the session was still done, and has not answered since (or its answer is the 4 s cache).
+  const before = answer({ address: 'term_1', state: 'done', stateStartedAt: NOW - 60_000 })
+  assert.deepEqual(buildSnapshot(one('working'), before, NOW, null, started - 1_000).working.map((a) => a.state), ['working'])
+  // Read well after the session began working, and the CLI does not see it working: idle.
+  assert.deepEqual(buildSnapshot(one('working'), before, NOW, null, NOW).waiting.map((a) => a.state), ['idle'])
+  // The same for a turn the CLI saw as over before the session was sent back to work.
+  const settled = answer({ address: 'term_1', state: 'working', stateStartedAt: NOW - 60_000, mainAgent: { state: 'done', stateStartedAt: NOW - 50_000 } })
+  assert.deepEqual(buildSnapshot(one('working'), settled, NOW, null, started - 1_000).working.map((a) => a.state), ['working'])
+  assert.deepEqual(buildSnapshot(one('working'), settled, NOW, null, NOW).waiting.map((a) => a.state), ['done'])
+})
+
+test('an agent is matched by its own id before any other is guessed by time', () => {
+  // A pane already closed (the API lists it with no terminal) and a real session, half a second apart.
+  const ws: ApiWorkspace[] = [
+    {
+      ...api[0],
+      agents: [
+        { terminalId: null, title: 'Closed pane', agent: 'claude', state: 'working', stateStartedAt: NOW - 1_500 },
+        { terminalId: 'term_2', title: 'Refactor', agent: 'claude', state: 'working', stateStartedAt: NOW - 1_000 }
+      ]
+    }
+  ]
+  const answer: CliWorktree[] = [{ ...cli[0], agents: [{ address: 'term_2', state: 'working', stateStartedAt: NOW - 1_000, conversationName: 'Refactor the menu' }] }]
+  const snap = buildSnapshot(ws, answer, NOW)
+  assert.deepEqual([...snap.waiting, ...snap.working].map((a) => [a.title, a.state, a.terminalId]), [['Refactor the menu', 'working', 'term_2']])
+})

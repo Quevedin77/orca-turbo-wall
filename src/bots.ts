@@ -43,7 +43,8 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 export function buildBots(data: BotData[], cli: CliWorktree[] | null, now: number): BotRow[] {
   const rows: BotRow[] = []
   for (const { bot, items } of data) {
-    const home = cli?.find((w) => w.bot === bot.name && w.botHome !== false && !w.isArchived)
+    // Every worktree a bot works in carries its name; only its home has `botHome`.
+    const home = cli?.find((w) => w.bot === bot.name && w.botHome === true && !w.isArchived)
     const chats = (home?.agents ?? []).filter(isChat)
     // Workers Orca runs headless already show as sessions; here only the bot's own chats ask you.
     const own = chats.filter((a) => a.structuredHostOwned !== true)

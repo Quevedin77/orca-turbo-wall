@@ -78,6 +78,28 @@ test('sorts PRs by what they need: failing checks, running, ready, drafts; merge
   assert.equal(sections.active, 5)
 })
 
+test('two repositories with the same name and PR number are two PRs; one PR in two worktrees is one', () => {
+  const [, , folder] = sampleSnapshot(NOW).worktrees
+  const pr = (key: string, url: string | null, checks: 'success' | 'failure', host?: string) => ({
+    ...folder,
+    key,
+    project: 'web',
+    ...(host ? { host } : {}),
+    pr: { number: 12, state: 'open', title: key, url, checks, passed: 0, total: 0 }
+  })
+  const sections = groupPrs([
+    pr('client-one', 'https://github.com/one/web/pull/12', 'success'),
+    pr('client-two', 'https://github.com/two/web/pull/12', 'failure'),
+    pr('client-one-again', 'https://github.com/one/web/pull/12', 'success'),
+    // Without a link, the server and the project's name are all there is to go by.
+    pr('no-link', null, 'success'),
+    pr('no-link-again', null, 'success'),
+    pr('no-link-elsewhere', null, 'success', 'colima')
+  ])
+  assert.deepEqual(sections.failing.map((r) => r.key), ['client-two'])
+  assert.deepEqual(sections.ready.map((r) => r.key), ['client-one', 'no-link', 'no-link-elsewhere'])
+})
+
 test('bots that need you count as things to do; busy ones do not', () => {
   const snap = sampleSnapshot(NOW)
   const bot = (name: string, state: 'waiting' | 'working') => ({

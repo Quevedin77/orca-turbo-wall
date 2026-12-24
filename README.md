@@ -15,10 +15,11 @@ Run a few coding agents at once and the hard part stops being the code. One
 asked a question ten minutes ago, another needs permission, a third finished
 and is sitting idle, and you only notice when you go looking.
 
-Pit Wall is a read-only side panel for Orca that answers that at a glance.
+Pit Wall is a side panel for Orca that answers that at a glance.
 It draws every open agent session as an org chart (you → projects →
 sessions), each state with its own icon, and tells you what to do next. Built around
-"one task = one worktree = one session".
+"one task = one worktree = one session". It changes nothing in your
+sessions: it reads them, and takes you to the one you click.
 
 Let's get back to work 🙂
 
@@ -102,7 +103,7 @@ With *Reduce motion* turned on in macOS, nothing moves.
   `WORKER`) have none, so it opens their worktree. Sessions and worktrees
   on a paired server are marked with its name and can't be opened from
   here yet (Orca has no call to show a paired server's worktree in this
-  window): open them from Orca's sidebar.
+  window): open them from Orca's sidebar. Clicking here does not mark them seen.
 - **Click a bot** (marked `BOT`) → opens its home and the chat of the item
   that needs you (or the chat that is asking, or running).
 - **Click a session's `#123`** → opens its PR on GitHub. Only sessions whose
@@ -114,6 +115,10 @@ With *Reduce motion* turned on in macOS, nothing moves.
 
 > 💡 Questions and permission prompts are never put aside as seen: they wait
 > until you answer them.
+>
+> The first time after updating from 0.4.5, finished sessions you had
+> already seen show as new once: seen marks now say which machine a session
+> is on, and the old ones could not.
 
 <a name="how-it-works"></a>
 
@@ -125,18 +130,22 @@ With *Reduce motion* turned on in macOS, nothing moves.
 - What the API doesn't provide (PR and checks, session title, last message,
   tool in progress) the worker adds by running `orca worktree ps --json`
   (read-only, cached for 4 s). If that fails, the panel keeps working and
-  warns that those details are missing.
+  says so: it shows the last answer for up to two minutes, then no PRs or
+  last messages. Every answer is checked before it is used: a field the
+  panel reads must have the type it expects, or the answer is refused.
 - **Paired servers:** the API only lists this machine, so the worker also
   runs `orca environment list --json` and, for each paired server,
   `orca worktree ps --environment <id> --json`, and builds those
-  worktrees from its answer, in projects named `repo @ server`. A server
-  that fails or takes more than 3 s is left out of that round, with a line
-  in the panel saying why, and after
+  worktrees from its answer, in projects named `repo @ server`. After
   the first read the snapshot never waits for them: it uses the last
-  answer while a new one is read.
+  answer while a new one is read. A server that fails or takes more than
+  3 s gets a line in the panel saying why; its last answer stays up to two
+  minutes, marked with its age, and then the server is left out.
 - **Orca Bots:** every 10 s, in the background, the worker runs
   `orca bot list --json` and, per bot,
-  `orca bot item list --bot <name> --status needs_you,in_progress --json`.
+  `orca bot item list --bot <name> --status needs_you,in_progress --json`
+  (one process per bot, so with more than five bots it slows down: 2 s
+  per bot, at most every 30 s).
   A bot needs you when an item is in *Needs you* (and not snoozed) or one
   of its chats waits on a question or a permission; it is working when a
   chat is answering or a worker it dispatched runs. Its chats are the
@@ -152,13 +161,20 @@ With *Reduce motion* turned on in macOS, nothing moves.
 - **Idle:** the API sometimes still says "working" after a session was cut
   off without telling Orca (Esc, Ctrl-C, a half-finished exit). If
   `orca worktree ps` doesn't see that agent working, Pit Wall shows it as
-  idle and waiting on you, which is where it really is.
+  idle and waiting on you, which is where it really is. Only an answer
+  read after the session started working counts: an older one can't know.
 - **Background tasks:** Orca also keeps a session "working" while it watches
   a background task, even one that never ends, such as Claude Code's watch on
   an artifact it published. When the agent's own turn is over, Pit Wall shows
   what that turn says: done, a question or a permission. While a subagent
   it launched is still working, the session stays in Working and shows
   what that subagent is doing.
+- **When something can't be read:** a warning at the top names it (a
+  paired server, a bot, the worktree list) and, while its last answer is
+  still shown, says how old that is. If Orca can't list your worktrees at
+  all, the panel keeps what it had and the header switches to `no data`.
+  While any source of sessions is down, nothing you marked as seen is
+  forgotten.
 
 <a name="permissions"></a>
 
@@ -172,7 +188,23 @@ With *Reduce motion* turned on in macOS, nothing moves.
 | `workspace:write` | Only `terminal.focus` and `workspace.open` (and `orca bot chats open` for a bot), when you click |
 | `storage:own` | Only the list of sessions you already saw, in the plugin's own folder |
 
-Pit Wall persists seen state and can focus terminals, open workspaces and bot chats, and open external URLs when clicked. The trusted worker has your account’s machine access; declared capabilities do not sandbox Node code. Disable it with
+What it does beyond reading: it stores which sessions you have seen and,
+when you click, focuses a terminal, opens a workspace or a bot chat, or
+opens a PR in your browser. `workspace:write` allows more than that (Orca
+has no narrower grant), and a trusted worker is ordinary Node code with
+your account's access to the machine: the table says what this one does,
+not what Orca would stop it from doing.
+
+The worker runs the `orca` CLI that ships inside the Orca app it is
+running in, and falls back to `orca` on your `PATH` only when that one is
+not there. Two environment variables change that, for tests:
+
+| Variable | What it does |
+| --- | --- |
+| `PIT_WALL_ORCA_BIN` | An absolute path to use as the CLI instead. Whatever it points at runs with your access |
+| `PIT_WALL_REMOTE_TIMEOUT_MS` | How long to wait for a paired server, 100 to 8000 (default 3000) |
+
+Disable Pit Wall with
 `orca plugin disable juanpe.pit-wall`, or remove it with
 `orca plugin uninstall juanpe.pit-wall`, which also deletes its folder.
 
@@ -192,14 +224,26 @@ orca plugin dev watch . --check --shot .orca/shots   # load and reload on save
 orca plugin test . --json                             # src/*.test.ts
 orca plugin shot local.pit-wall --width 320 --json    # screenshot of the panel
 orca plugin dev request . snapshot --json             # what the worker sends the panel
-npm ci --ignore-scripts && npm run typecheck                            # types (after `orca plugin types .`)
+npm ci --ignore-scripts                               # TypeScript, esbuild and Playwright, pinned
+npm run typecheck                                     # types (after `orca plugin types .`)
+npm run test:browser                                  # the panel in a headless Chromium, with a stand-in for Orca
+npm run test:runtime                                  # the worker inside the installed Orca's plugin host
 ```
+
+`test:browser` needs a Chromium (`npx playwright install chromium`) and
+leaves screenshots in `.orca/shots/browser`. `test:runtime` needs Orca
+installed; it uses the fake CLI in `src/testdata` and reads nothing of
+yours. Neither replaces trying the panel in Orca itself.
 
 | File | What it does |
 | --- | --- |
 | `src/model.ts` | Joins API and CLI data and sorts the sections (pure, tested in `model.test.ts`) |
 | `src/view.ts` | Groups by project, separates new from seen and sorts PRs (pure, tested in `view.test.ts`) |
-| `src/worker.ts` | Reads Orca and answers `snapshot` and `open` |
+| `src/bots.ts` | One row per Orca Bot that needs you or is busy (pure, tested in `bots.test.ts`) |
+| `src/worker.ts` | Reads Orca and answers `snapshot`, `open` and `openBot` |
+| `src/validation.ts` | Checks every CLI answer before it is used (tested in `security.test.ts`) |
+| `src/io.ts` | Limits CLI processes, follows pages and remembers each source's last answer |
+| `src/protocol.ts` | What the worker and the panel say to each other |
 | `panel/index.html`, `panel/app.ts` | The panel: HTML, CSS and the SVG org chart |
 
 When you're done, `orca plugin dev unload .` removes the development copy.
@@ -213,10 +257,3 @@ Made by [Juanpe Catalán](https://github.com/Juanpe).
 ## 👮🏻 License
 
 Pit Wall is available under the [MIT license](LICENSE).
-
-### Execution and review boundaries
-The macOS packaged launcher is preferred over PATH. `PIT_WALL_ORCA_BIN` is a trusted operator/test override, never a setting to accept from a repository or remote server; it must point to a trusted executable. PATH fallback remains for non-macOS installations. `PIT_WALL_REMOTE_TIMEOUT_MS` accepts only 100–8000 ms, otherwise 3000 ms. CLI responses are limited to 2 MiB and CLI fan-out to four total calls across sources and navigation. Workspace write access remains necessary for navigation and is broader than the operations used here.
-
-Seen storage version 2 resets old ambiguous keys instead of assigning them to a potentially wrong host. Finished sessions will appear new once after upgrade. Source warnings indicate partial results; bot items follow up to ten cursor pages (1000 items per bot), with an explicit incomplete warning at the bound. Install development tools using `npm ci --ignore-scripts`; TypeScript is pinned in the lockfile.
-
-Validation: `npm run test:browser` uses an existing local Playwright Chromium installation and a synthetic Orca bridge; it never contacts the app. `npm run test:runtime` exercises the installed macOS Orca worker entry with synthetic parent IPC and fake CLI data, without starting a server. These are complementary checks, not a desktop-profile integration test. Source health includes last-success timestamps and stale indicators, and failed reads retain the last successful data.
